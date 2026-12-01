@@ -204,6 +204,36 @@ test('message-selected styles preview counts and directly append their batches t
     text().textContent = '';
   }
 
+  await getElement('clearQueue').trigger('click');
+  style.value = 'fallen-angel';
+  await style.trigger('change');
+  assert.equal(count.disabled, true);
+  assert.match(getElement('promptHelp').textContent, /全部 42 位/);
+  assert.equal(status.textContent, '將產生 42 個 prompt。');
+
+  text().textContent = 'Elsa, 5，艾莎';
+  await input.trigger('input');
+  assert.equal(status.textContent, '將產生 2 個 prompt。');
+  await getElement('genPromptBtn').trigger('click');
+  assert.equal(queue.children.length, 2);
+  assert.match(queue.children[0].textContent, /^1\. Ariel as a Dark/);
+  assert.match(queue.children[1].textContent, /^2\. Elsa \(adult\) as/);
+  assert.equal(text().textContent, 'Elsa, 5，艾莎');
+
+  text().textContent = 'Elsa, 43';
+  await input.trigger('input');
+  assert.match(status.textContent, /角色編號須介於 1–42/);
+  await getElement('genPromptBtn').trigger('click');
+  assert.equal(queue.children.length, 2);
+
+  await getElement('clearQueue').trigger('click');
+  text().textContent = '""';
+  await getElement('genPromptBtn').trigger('click');
+  assert.equal(queue.children.length, 42);
+  assert.match(queue.children.at(-1).textContent, /^42\. Shampoo as a Dark/);
+  assert.equal(status.textContent, '已產生 42 個 prompt，已加入 queue。');
+  text().textContent = '';
+
   style.value = 'life-story';
   await style.trigger('change');
   assert.equal(status.textContent, '將產生 160 個 prompt。');

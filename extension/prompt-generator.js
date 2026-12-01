@@ -6,6 +6,7 @@ import { createZeroGravityGenerator } from './prompt-generators/zero-gravity.js'
 import { createZeroGravity2Generator } from './prompt-generators/zero-gravity-2.js';
 import { createZeroGravity3Generator } from './prompt-generators/zero-gravity-3.js';
 import { ANIME_BATCH_CHARACTER_IDS, generateAnimeBatch } from './prompt-generators/anime-batch.js';
+export { FALLEN_ANGEL_SIZE, generateFallenAngelBatch, selectFallenAngelNumbers } from './prompt-generators/fallen-angel.js';
 export { LIFE_STORY_SIZE, generateLifeStoryBatch, selectLifeStoryNumbers } from './prompt-generators/life-story.js';
 export { ANIME_DRESS_SIZE, ANIME_DRESS_CHARACTER_HELP, generateAnimeDressBatch, selectAnimeDressNumbers } from './prompt-generators/anime-dress.js';
 export { ANIME_COMPLETE_SIZE, ANIME_COMPLETE_CHARACTER_HELP, generateAnimeCompleteBatch, selectAnimeCompleteNumbers } from './prompt-generators/anime-complete.js';

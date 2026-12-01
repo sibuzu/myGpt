@@ -1,5 +1,6 @@
 import {
   generateAnimeCharacterBatch, generateImagePrompt,
+  FALLEN_ANGEL_SIZE, generateFallenAngelBatch, selectFallenAngelNumbers,
   LIFE_STORY_SIZE, generateLifeStoryBatch, selectLifeStoryNumbers,
   ANIME_DRESS_SIZE, ANIME_DRESS_CHARACTER_HELP, generateAnimeDressBatch, selectAnimeDressNumbers,
   ANIME_COMPLETE_SIZE, ANIME_COMPLETE_CHARACTER_HELP, generateAnimeCompleteBatch, selectAnimeCompleteNumbers
@@ -300,7 +301,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // 創建文字容器
     const textContainer = document.createElement('div');
     textContainer.className = 'text-container';
-    textContainer.contentEditable = true;
+    textContainer.contentEditable = 'plaintext-only';
 
     messageInput.appendChild(imagesContainer);
     messageInput.appendChild(textContainer);
@@ -417,6 +418,12 @@ document.addEventListener('DOMContentLoaded', function () {
   const promptStatus = document.getElementById('promptStatus');
   const defaultPromptTitle = genPromptBtn.title;
   const messageBatchStyles = {
+    'fallen-angel': {
+      select: selectFallenAngelNumbers,
+      generate: generateFallenAngelBatch,
+      title: '依訊息框選擇墮天使角色並加入佇列',
+      help: `訊息框留空或輸入 "" 產生全部 ${FALLEN_ANGEL_SIZE} 位；可輸入中／英文名或編號，並以逗號或換行分隔，例如 Rapunzel, 艾莎, 39–42。`
+    },
     'life-story': {
       select: selectLifeStoryNumbers,
       generate: generateLifeStoryBatch,
