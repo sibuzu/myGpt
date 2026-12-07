@@ -55,7 +55,7 @@ test('samples all eight skirt parameters and uses different palettes on consecut
   const generator = createZeroGravityGenerator({ pick: options => options[0] });
   const first = generator.generate();
   const second = generator.generate();
-  assert.match(first, /迷你裙： 一般迷你、低腰、平口裙襬、無開衩、純棉、單層、蝴蝶結、修身\n/);
+  assert.match(first, /迷你裙： 一般迷你、低腰、平口裙襬、無開衩、蕾絲、單層、蝴蝶結、修身\n/);
   assert.match(first, /主色： 曜石黑｜輔色： 香檳金｜點綴： 象牙白/);
   assert.match(second, /主色： 冰川藍｜輔色： 月光銀｜點綴： 雪白/);
   assert.match(first, /視覺特效： 星塵流光｜光線： 柔和晨光/);
@@ -78,7 +78,7 @@ test('mixed-material skirts combine two distinct fabrics', () => {
   const generator = createZeroGravityGenerator({
     pick: options => options.includes('異材質拼接') ? '異材質拼接' : options[0]
   });
-  assert.match(generator.generate(), /純棉與復古丹寧、異材質拼接/);
+  assert.match(generator.generate(), /蕾絲與薄紗、異材質拼接/);
 });
 
 test('skips empty skirt choices without leaving separators or undefined values', () => {
@@ -99,8 +99,8 @@ test('mixed-material construction skips omitted fabric and excludes empty second
 
   const selected = createZeroGravityGenerator({ pick: options => {
     if (options.includes('異材質拼接')) return '異材質拼接';
-    if (options.includes('復古丹寧') && !options.includes('純棉')) return options.at(-1);
+    if (options.includes('薄紗') && !options.includes('蕾絲')) return options.at(-1);
     return options[0];
   } }).generate();
-  assert.match(selected, /純棉與雪紡、異材質拼接/);
+  assert.match(selected, /蕾絲與雪紡、異材質拼接/);
 });

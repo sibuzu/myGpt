@@ -3,8 +3,10 @@ import {
   FALLEN_ANGEL_SIZE, generateFallenAngelBatch, selectFallenAngelNumbers,
   LIFE_STORY_SIZE, generateLifeStoryBatch, selectLifeStoryNumbers,
   ANIME_DRESS_SIZE, ANIME_DRESS_CHARACTER_HELP, generateAnimeDressBatch, selectAnimeDressNumbers,
-  ANIME_COMPLETE_SIZE, ANIME_COMPLETE_CHARACTER_HELP, generateAnimeCompleteBatch, selectAnimeCompleteNumbers
+  ANIME_COMPLETE_SIZE, ANIME_COMPLETE_CHARACTER_HELP, generateAnimeCompleteBatch, selectAnimeCompleteNumbers,
+  GALLERY4_SIZE, generateGallery4Batch
 } from './prompt-generator.js';
+import { applyPromptReplacements } from './gallery4_replace.js';
 
 document.title = `MyGPT ${chrome.runtime.getManifest().version}`;
 
@@ -27,7 +29,7 @@ function updatePromptList() {
   const promptListElement = document.getElementById('promptList');
   promptListElement.innerHTML = '';
 
-  promptQueue.forEach((prompt, index) => {
+  promptQueue.forEach(({ text: prompt }, index) => {
     const div = document.createElement('div');
     div.className = 'prompt-item';
 
@@ -105,7 +107,8 @@ async function processPromptQueue() {
 
   isProcessingQueue = true;
   try {
-    const text = promptQueue[0];
+    const prompt = promptQueue[0];
+    const text = prompt.style === 'gallery4' ? applyPromptReplacements(prompt.text) : prompt.text;
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tabs[0]) {
       await chrome.tabs.sendMessage(tabs[0].id, {
@@ -392,7 +395,7 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     }
 
-    promptQueue.push(message);
+    promptQueue.push({ text: message, style: null });
     updatePromptList();
 
     // 重新初始化輸入框
@@ -417,7 +420,12 @@ document.addEventListener('DOMContentLoaded', function () {
   const promptHelp = document.getElementById('promptHelp');
   const promptStatus = document.getElementById('promptStatus');
   const defaultPromptTitle = genPromptBtn.title;
-  const messageBatchStyles = {
+  const batchStyles = {
+    'gallery4': {
+      size: GALLERY4_SIZE,
+      generate: generateGallery4Batch,
+      title: `產生 ${GALLERY4_SIZE} 個 gallery4 prompts，隨機搭配服裝後直接加入佇列`
+    },
     'fallen-angel': {
       select: selectFallenAngelNumbers,
       generate: generateFallenAngelBatch,
@@ -450,15 +458,16 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function updatePromptOptions() {
-    const batchStyle = messageBatchStyles[promptStyle.value];
+    const batchStyle = batchStyles[promptStyle.value];
     promptCount.disabled = Boolean(batchStyle);
-    promptHelp.hidden = !batchStyle;
+    promptHelp.hidden = !batchStyle?.help;
     promptHelp.textContent = batchStyle?.help ?? '';
     genPromptBtn.title = batchStyle?.title ?? defaultPromptTitle;
     promptStatus.textContent = '';
     if (batchStyle) {
       try {
-        promptStatus.textContent = `將產生 ${batchStyle.select(messageSelection()).length} 個 prompt。`;
+        const size = batchStyle.size ?? batchStyle.select(messageSelection()).length;
+        promptStatus.textContent = `將產生 ${size} 個 prompt。`;
       } catch (error) {
         promptStatus.textContent = error.message;
       }
@@ -470,11 +479,11 @@ document.addEventListener('DOMContentLoaded', function () {
   updatePromptOptions();
 
   genPromptBtn.addEventListener('click', () => {
-    const batchStyle = messageBatchStyles[promptStyle.value];
+    const batchStyle = batchStyles[promptStyle.value];
     if (batchStyle) {
       try {
         const prompts = batchStyle.generate(messageSelection());
-        promptQueue.push(...prompts);
+        promptQueue.push(...prompts.map(text => ({ text, style: promptStyle.value })));
         updatePromptList();
         promptStatus.textContent = `已產生 ${prompts.length} 個 prompt，已加入 queue。`;
         if (isInputState(currentState)) {
@@ -493,7 +502,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const prompts = promptStyle.value === 'anime-characters'
         ? generateAnimeCharacterBatch(count)
         : Array.from({ length: count }, () => generateImagePrompt(promptStyle.value));
-      promptQueue.push(...prompts);
+      promptQueue.push(...prompts.map(text => ({ text, style: promptStyle.value })));
       updatePromptList();
       if (isInputState(currentState)) {
         processPromptQueue();

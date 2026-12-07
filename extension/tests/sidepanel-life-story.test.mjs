@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { GALLERY4_REPLACE_LIST, applyPromptReplacements } from '../gallery4_replace.js';
+import { generateGallery4Batch } from '../prompt-generator.js';
 
 // A local panel harness: no browser messages or network requests are sent.
 class Element {
@@ -42,6 +44,7 @@ test('message-selected styles preview counts and directly append their batches t
     return elements.get(id);
   };
   let ready;
+  let onMessage;
   globalThis.document = {
     getElementById: getElement,
     createElement: () => new Element(),
@@ -50,7 +53,7 @@ test('message-selected styles preview counts and directly append their batches t
     addEventListener: (type, callback) => { if (type === 'DOMContentLoaded') ready = callback; }
   };
   globalThis.chrome = {
-    runtime: { getManifest: () => ({ version: 'test' }), onMessage: { addListener() {} } },
+    runtime: { getManifest: () => ({ version: 'test' }), onMessage: { addListener(callback) { onMessage = callback; } } },
     storage: { local: { get: async () => ({}), set: async () => {} } },
     tabs: { query: () => { throw new Error('The harness must not send queued prompts'); } }
   };
@@ -302,4 +305,112 @@ test('message-selected styles preview counts and directly append their batches t
   assert.equal(text().textContent.split('\n\n').length, 2);
   assert.match(text().textContent, /＋.+迷你裙（.+），無重力空間，天空。$/);
   assert.equal(queue.children.length, 3);
+
+  await getElement('clearQueue').trigger('click');
+  style.value = 'deep-v-fantasy';
+  await style.trigger('change');
+  assert.equal(count.disabled, false);
+  count.valueAsNumber = 1;
+  await getElement('genPromptBtn').trigger('click');
+  const fantasyPrompt = text().textContent;
+  assert.match(fantasyPrompt, /^@生圖 日系唯美幻想 × [^×\n]+ × [^×\n]+\n簡單雪紡深V兩截迷你三角短褲，/);
+  assert.equal(queue.children.length, 0);
+  count.valueAsNumber = 3;
+  await getElement('genPromptBtn').trigger('click');
+  assert.equal(queue.children.length, 3);
+  for (const [index, item] of queue.children.entries()) {
+    assert.equal(item.textContent, `${index + 1}. ${fantasyPrompt.slice(0, 20)}...`);
+  }
+  assert.equal(text().textContent, fantasyPrompt);
+
+  // gallery4 always queues its full fixed batch, ignoring both count and selection.
+  await getElement('clearQueue').trigger('click');
+  style.value = 'gallery4';
+  text().textContent = 'invalid selection: 99#999';
+  count.valueAsNumber = NaN;
+  await style.trigger('change');
+  assert.equal(count.disabled, true);
+  assert.equal(status.textContent, '將產生 3 個 prompt。');
+  assert.equal(getElement('promptHelp').hidden, true);
+  assert.equal(getElement('promptHelp').textContent, '');
+  await getElement('genPromptBtn').trigger('click');
+  assert.equal(queue.children.length, 3);
+  assert.equal(status.textContent, '已產生 3 個 prompt，已加入 queue。');
+  const firstGallery4 = queue.children.map(item => item.textContent.replace(/^\d+\. /, ''));
+  text().textContent = 'another message';
+  await input.trigger('input');
+  assert.equal(status.textContent, '將產生 3 個 prompt。');
+  await getElement('genPromptBtn').trigger('click');
+  assert.equal(queue.children.length, 6);
+  assert.deepEqual(queue.children.slice(3).map(item => item.textContent.replace(/^\d+\. /, '')), firstGallery4);
+  assert.equal(text().textContent, 'another message');
+  style.value = 'natural';
+  await style.trigger('change');
+  assert.equal(count.disabled, false);
+  assert.equal(getElement('promptHelp').hidden, true);
+
+  // Exercise the actual send boundary using local Chrome stubs only.
+  await getElement('clearQueue').trigger('click');
+  const originalRules = [...GALLERY4_REPLACE_LIST];
+  t.after(() => { GALLERY4_REPLACE_LIST.splice(0, GALLERY4_REPLACE_LIST.length, ...originalRules); });
+  GALLERY4_REPLACE_LIST.push(
+    { from: '測試原文', to: '測試替換' },
+    { from: '以《', to: '畫出《' },
+    { from: '獨立生圖：', to: '不應替換：' },
+    { from: '001｜', to: '不應替換故事｜' }
+  );
+  const manualText = '測試原文，4K，胸部圓潤，真實攝影質感，4K';
+  style.value = 'gallery4';
+  await style.trigger('change');
+  text().textContent = manualText;
+  await getElement('sendMsg').trigger('click');
+  assert.match(queue.children[0].textContent, /測試原文，4K，胸部圓潤/);
+  const sent = [];
+  globalThis.chrome.tabs.query = async () => [{ id: 1 }];
+  globalThis.chrome.tabs.sendMessage = async (id, message) => { sent.push({ id, ...message }); };
+  t.mock.method(Math, 'random', () => 0);
+  t.mock.method(globalThis, 'setTimeout', callback => { callback(); return 0; });
+  await onMessage({ type: 'stateChange', state: 'input-mode' }, {}, () => {});
+  assert.deepEqual(sent, [{ id: 1, action: 'sendMsg', text: manualText }]);
+  assert.equal(queue.children.length, 0);
+
+  // A queued gallery4 prompt keeps its scope when the selected style changes.
+  await onMessage({ type: 'stateChange', state: 'busy' }, {}, () => {});
+  const expectedGallery = generateGallery4Batch('', () => 0)[0];
+  await getElement('genPromptBtn').trigger('click');
+  assert.equal(queue.children.length, 3);
+  style.value = 'natural';
+  await style.trigger('change');
+  await onMessage({ type: 'stateChange', state: 'input-mode' }, {}, () => {});
+  assert.equal(sent[1].text, applyPromptReplacements(expectedGallery));
+  assert.notEqual(sent[1].text, expectedGallery);
+  assert.equal(queue.children.length, 2);
+
+  // Random-style prompts also bypass the table, even with gallery4 selected later.
+  await onMessage({ type: 'stateChange', state: 'busy' }, {}, () => {});
+  await getElement('clearQueue').trigger('click');
+  style.value = 'zero-gravity';
+  count.valueAsNumber = 2;
+  await style.trigger('change');
+  await getElement('genPromptBtn').trigger('click');
+  style.value = 'gallery4';
+  await style.trigger('change');
+  await onMessage({ type: 'stateChange', state: 'input-mode' }, {}, () => {});
+  assert.match(sent[2].text, /^獨立生圖：/);
+  assert.doesNotMatch(sent[2].text, /不應替換：/);
+  assert.equal(queue.children.length, 1);
+
+  // Other batch styles use the same queue without gallery4 replacements.
+  await onMessage({ type: 'stateChange', state: 'busy' }, {}, () => {});
+  await getElement('clearQueue').trigger('click');
+  style.value = 'life-story';
+  text().textContent = '1';
+  await style.trigger('change');
+  await getElement('genPromptBtn').trigger('click');
+  style.value = 'gallery4';
+  await style.trigger('change');
+  await onMessage({ type: 'stateChange', state: 'input-mode' }, {}, () => {});
+  assert.match(sent[3].text, /^001｜/);
+  assert.doesNotMatch(sent[3].text, /不應替換故事/);
+  assert.equal(queue.children.length, 0);
 });

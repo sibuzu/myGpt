@@ -90,8 +90,8 @@ body {
 
 .message-input {
   width: 100%;
-  min-height: 100px;
-  max-height: 200px;
+  line-height: 1.5;
+  height: calc(4.5em + 18px); /* Three text lines plus padding and borders. */
   padding: 8px;
   border: 1px solid #dee2e6;
   border-radius: 6px;
