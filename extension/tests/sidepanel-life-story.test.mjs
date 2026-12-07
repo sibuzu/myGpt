@@ -313,7 +313,7 @@ test('message-selected styles preview counts and directly append their batches t
   count.valueAsNumber = 1;
   await getElement('genPromptBtn').trigger('click');
   const fantasyPrompt = text().textContent;
-  assert.match(fantasyPrompt, /^@生圖 日系唯美幻想 × [^×\n]+ × [^×\n]+\n簡單雪紡深V兩截迷你三角短褲，/);
+  assert.match(fantasyPrompt, /^@生圖 日系唯美幻想 × [^×\n]+ × [^×\n]+\n[^\n]+，半寫實日系動畫風格人像，/);
   assert.equal(queue.children.length, 0);
   count.valueAsNumber = 3;
   await getElement('genPromptBtn').trigger('click');
