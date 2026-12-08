@@ -311,9 +311,16 @@ test('message-selected styles preview counts and directly append their batches t
   await style.trigger('change');
   assert.equal(count.disabled, false);
   count.valueAsNumber = 1;
+  t.mock.method(Math, 'random', () => 0);
+  await getElement('genPromptBtn').trigger('click');
+  assert.match(text().textContent.split('\n')[1], /^A Light Celestial Ascended Angel Without Angel Wings and Halo\. /);
+
+  t.mock.method(Math, 'random', () => 0.999);
   await getElement('genPromptBtn').trigger('click');
   const fantasyPrompt = text().textContent;
-  assert.match(fantasyPrompt, /^@生圖 日系唯美幻想 × [^×\n]+ × [^×\n]+\n[^\n]+，半寫實日系動畫風格人像，/);
+  const [fantasyTitle, fantasyDescription] = fantasyPrompt.split('\n');
+  assert.match(fantasyTitle, /^@生圖 日系唯美幻想 × [^×]+ × [^×]+$/);
+  assert.match(fantasyDescription, /^A Dark Celestial Fallen Angel Without Angel Wings and Halo\. .+，半寫實日系動畫風格人像，/);
   assert.equal(queue.children.length, 0);
   count.valueAsNumber = 3;
   await getElement('genPromptBtn').trigger('click');
